@@ -207,6 +207,12 @@
   .m-btn.ok:disabled { background:#e5d9c8; cursor:not-allowed; }
   .m-btn.cancel { background:#f0e9de; color:var(--sub); }
   .quick-amounts { display:flex; gap:6px; margin-top:6px; }
+  .bk-area {
+    width:100%; border:2px solid var(--line); border-radius:14px;
+    padding:10px; font-size:12px; font-family:monospace; background:#fffdf9;
+    height:84px; resize:none; margin:8px 0; word-break:break-all;
+  }
+  .bk-area:focus { outline:none; border-color:var(--main); }
   .quick-amounts button {
     border:1px solid var(--line); background:#fff; border-radius:99px;
     padding:5px 12px; font-size:12px; font-weight:700; cursor:pointer;
@@ -259,6 +265,7 @@
   <header>
     <div style="display:flex;align-items:center;gap:8px;">
       <h1 id="header-name" style="flex:1;">おかね通帳</h1>
+      <button class="user-btn" onclick="openBackup()" title="バックアップ">💾</button>
       <button class="user-btn" onclick="openUserModal()">👤 きりかえ</button>
     </div>
     <div class="total"><span id="total-num">0</span><small> 円</small></div>
@@ -321,6 +328,29 @@
   <button class="tab-btn" data-page="invest" onclick="switchTab('invest')"><span class="ico">💰</span>とうし</button>
   <button class="tab-btn" data-page="review" onclick="switchTab('review')"><span class="ico">🔍</span>ふりかえり</button>
 </nav>
+
+<!-- ============ バックアップモーダル ============ -->
+<div class="overlay" id="ov-backup">
+  <div class="modal">
+    <h3>💾 バックアップ</h3>
+    <div class="field">
+      <label>① データを書き出す（全員ぶん）</label>
+      <button class="m-btn ok" style="width:100%;" onclick="makeBackup()">バックアップコードを つくる</button>
+      <textarea id="bk-out" class="bk-area" readonly placeholder="ここにコードが出るよ" onclick="this.select()"></textarea>
+      <button class="mini-btn" style="width:100%;" onclick="copyBackup()">📋 コードをコピー</button>
+      <div class="note" style="margin-top:6px;">コピーしたコードを、メモアプリやLINEの自分用トークなどに保存しておいてね。</div>
+    </div>
+    <div class="field" style="margin-top:20px;">
+      <label>② データを読み込む（復元・引っこし）</label>
+      <textarea id="bk-in" class="bk-area" placeholder="保存しておいたコードを ここに貼りつけてね"></textarea>
+      <button class="m-btn ok" style="width:100%;" onclick="importBackup()">よみこむ</button>
+      <div class="note" style="margin-top:6px;">⚠️ 読み込むと、いまの端末のデータはコードの内容にぜんぶ置きかわります。</div>
+    </div>
+    <div class="modal-btns">
+      <button class="m-btn cancel" onclick="closeOverlay('ov-backup')">とじる</button>
+    </div>
+  </div>
+</div>
 
 <!-- ============ ユーザー切りかえモーダル ============ -->
 <div class="overlay" id="ov-users">
@@ -1020,6 +1050,54 @@ function dropConfetti() {
   }
 }
 
+/* ---------------- バックアップ（引き継ぎコード） ----------------
+   全ユーザーぶんの db を JSON → Base64 にした文字列。
+   先頭の "OKANE1." はバージョン印。
+---------------------------------------------------- */
+function openBackup() {
+  document.getElementById('bk-out').value = '';
+  document.getElementById('bk-in').value = '';
+  openOverlay('ov-backup');
+}
+function makeBackup() {
+  const json = JSON.stringify(db);
+  const code = 'OKANE1.' + btoa(unescape(encodeURIComponent(json)));
+  document.getElementById('bk-out').value = code;
+}
+function copyBackup() {
+  const ta = document.getElementById('bk-out');
+  if (!ta.value) makeBackup();
+  ta.select(); ta.setSelectionRange(0, ta.value.length);
+  const done = () => alert('コピーしたよ！メモアプリなどに貼りつけて保存してね。');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(ta.value).then(done).catch(() => {
+      document.execCommand('copy'); done();
+    });
+  } else {
+    document.execCommand('copy'); done();
+  }
+}
+function importBackup() {
+  let code = document.getElementById('bk-in').value.trim();
+  if (!code) { alert('コードを貼りつけてね！'); return; }
+  try {
+    if (code.startsWith('OKANE1.')) code = code.slice(7);
+    const json = decodeURIComponent(escape(atob(code.replace(/\s/g, ''))));
+    const data = JSON.parse(json);
+    if (!data || !Array.isArray(data.users)) throw new Error('bad format');
+    const names = data.users.map(u => u.name || 'なまえなし').join('、');
+    if (!confirm(`このコードには ${data.users.length}人ぶん（${names}）のデータが入っているよ。\nいまの端末のデータは ぜんぶ置きかわるけど、いい？`)) return;
+    db = data;
+    state = db.users.find(u => u.id === db.activeId) || db.users[0] || null;
+    if (state) db.activeId = state.id;
+    save(); render();
+    closeOverlay('ov-backup');
+    alert('よみこみ かんりょう！✨');
+  } catch (e) {
+    alert('コードが正しく読めなかったよ。コピーしたコードが ぜんぶ貼りつけられているか確認してね。');
+  }
+}
+
 /* ---------------- ユーザー切りかえ ---------------- */
 function openUserModal() {
   const list = document.getElementById('user-list');
@@ -1084,6 +1162,10 @@ function finishSetup() {
 load();
 render();
 if (!state) openSetup(false);
+// ブラウザに「このサイトのデータを勝手に消さないで」とお願いする（対応ブラウザのみ）
+if (navigator.storage && navigator.storage.persist) {
+  navigator.storage.persist().catch(() => {});
+}
 </script>
 </body>
 </html>
