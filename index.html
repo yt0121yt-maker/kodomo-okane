@@ -109,11 +109,6 @@
   .bk-bal { font-size:11px; color:var(--sub); margin-top:2px; }
   .minus { color:var(--red); font-weight:700; }
   .plus  { color:var(--green); font-weight:700; }
-  .del-btn {
-    border:none; background:none; cursor:pointer; font-size:13px;
-    opacity:.35; padding:2px 4px;
-  }
-  .del-btn:hover { opacity:1; }
   .empty { text-align:center; color:var(--sub); padding:30px 0; font-size:14px; }
 
   /* ===== ルーレットをまわすボタン ===== */
@@ -663,18 +658,15 @@ function render() {
 function renderBook(rows) {
   const body = document.getElementById('book-body');
   document.getElementById('book-empty').style.display = rows.length ? 'none' : 'block';
-  body.innerHTML = rows.slice().reverse().map(({ tx: t, total }, i) => {
-    const idx = rows.length - 1 - i;
-    let label = '', amt = '', canDel = false;
+  body.innerHTML = rows.slice().reverse().map(({ tx: t, total }) => {
+    let label = '', amt = '';
     if (t.type === 'income') {
       label = esc(t.label);
       amt = `<div class="bk-amt plus">+${fmt(t.amount)}円</div>`;
-      canDel = true;
     } else if (t.type === 'expense') {
       const s = SATIS.find(x => x.v === t.satis);
       label = esc(t.label) + (s ? ` ${s.e}` : '');
       amt = `<div class="bk-amt minus">−${fmt(t.amount)}円</div>`;
-      canDel = true;
     } else if (t.type === 'transfer') {
       label = t.from === 'wallet'
         ? `👛→${INVESTMENTS[t.to].emoji} ${INVESTMENTS[t.to].name}へ ${fmt(t.amount)}円`
@@ -689,7 +681,6 @@ function renderBook(rows) {
         ? `<div class="bk-amt plus">+${fmt(t.amount)}円</div>`
         : `<div class="bk-amt minus">−${fmt(-t.amount)}円</div>`;
     }
-    const del = canDel ? `<button class="del-btn" onclick="deleteTx(${idx})">🗑</button>` : '';
     return `<div class="bk-row">
       <div class="bk-main">
         <div class="bk-label">${label}</div>
@@ -699,7 +690,6 @@ function renderBook(rows) {
         ${amt}
         <div class="bk-bal">のこり ${fmt(total)}円</div>
       </div>
-      ${del}
     </div>`;
   }).join('');
 }
@@ -825,29 +815,6 @@ function saveExpense() {
   if (amount > wallet) { alert(`おさいふには ${fmt(wallet)}円しかないよ！`); return; }
   state.tx.push({ type: 'expense', amount, label, date, satis: pickedSatis });
   save(); render(); closeOverlay('ov-expense');
-}
-
-function deleteTx(idx) {
-  const t = state.tx[idx];
-  if (!t || (t.type !== 'income' && t.type !== 'expense')) return;
-  if (!confirm(`「${t.label}」の記録をけしてもいい？`)) return;
-  const trial = state.tx.slice();
-  trial.splice(idx, 1);
-  // けしたあとに残高がマイナスにならないかチェック
-  let wallet = 0; const inv = emptyInv(); let ok = true;
-  for (const x of trial) {
-    if (x.type === 'income') wallet += x.amount;
-    else if (x.type === 'expense') wallet -= x.amount;
-    else if (x.type === 'transfer') {
-      if (x.from === 'wallet') { wallet -= x.amount; inv[x.to] += x.amount; }
-      else { inv[x.from] -= x.amount; wallet += x.amount; }
-    }
-    else if (x.type === 'growth') inv[x.bucket] += x.amount;
-    if (wallet < 0 || Object.values(inv).some(v => v < 0)) { ok = false; break; }
-  }
-  if (!ok) { alert('この記録をけすと、あとの計算が合わなくなるのでけせないよ。'); return; }
-  state.tx = trial;
-  save(); render();
 }
 
 /* ---------------- 投資への入出金 ---------------- */
