@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#ff9f43">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>こども おかね通帳</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  :root {
+    --bg:#fdf6ec; --card:#ffffff; --ink:#4a3f35; --sub:#9c8b7a;
+    --main:#ff9f43; --main-dark:#e8890f;
+    --green:#2ecc71; --red:#ff6b6b; --blue:#54a0ff; --purple:#a29bfe;
+    --line:#f0e4d4;
+    --radius:20px;
+    --shadow:0 4px 14px rgba(120,90,40,.10);
+  }
+  body {
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",sans-serif;
+    background:var(--bg); color:var(--ink);
+    padding-bottom:90px;
+  }
+  .wrap { max-width:640px; margin:0 auto; padding:16px; }
+
+  /* ===== ヘッダー ===== */
+  header {
+    background:linear-gradient(135deg,#ffb85c,#ff9f43);
+    border-radius:var(--radius); padding:20px; color:#fff;
+    box-shadow:var(--shadow); margin-bottom:14px;
+  }
+  header h1 { font-size:17px; opacity:.95; }
+  .user-btn {
+    border:none; cursor:pointer; font-family:inherit;
+    background:rgba(255,255,255,.28); color:#fff;
+    border-radius:999px; padding:7px 14px; font-size:13px; font-weight:800;
+  }
+  .user-btn:active { transform:scale(.95); }
+  .user-list { display:flex; flex-direction:column; gap:8px; margin-bottom:14px; }
+  .user-item {
+    display:flex; align-items:center; gap:10px;
+    border:2px solid var(--line); border-radius:16px; padding:12px 14px;
+    background:#fffdf9; cursor:pointer;
+  }
+  .user-item.now { border-color:var(--main); background:#fff3e0; }
+  .user-item .u-name { font-weight:800; font-size:16px; flex:1; }
+  .user-item .u-total { font-size:13px; color:var(--sub); font-weight:700; }
+  .user-item .u-del { border:none; background:none; cursor:pointer; font-size:15px; opacity:.4; padding:4px; }
+  .user-item .u-del:hover { opacity:1; }
+  .total { font-size:38px; font-weight:800; margin-top:4px; letter-spacing:1px; }
+  .total small { font-size:18px; font-weight:600; }
+  .chips { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .chip {
+    background:rgba(255,255,255,.25); border-radius:999px;
+    padding:5px 12px; font-size:13px; font-weight:700;
+  }
+
+  /* ===== タブ ===== */
+  .tabs {
+    position:fixed; bottom:0; left:0; right:0; z-index:50;
+    background:#fff; border-top:1px solid var(--line);
+    display:flex; justify-content:center; gap:4px;
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+  }
+  .tab-btn {
+    flex:1; max-width:150px; border:none; background:none; cursor:pointer;
+    font-family:inherit; font-size:12px; font-weight:700; color:var(--sub);
+    padding:6px 4px; border-radius:14px; transition:.15s;
+  }
+  .tab-btn .ico { display:block; font-size:22px; margin-bottom:2px; }
+  .tab-btn.active { color:var(--main-dark); background:#fff3e0; }
+  .page { display:none; }
+  .page.active { display:block; animation:fade .2s; }
+  @keyframes fade { from{opacity:0; transform:translateY(6px);} to{opacity:1;} }
+
+  /* ===== カード共通 ===== */
+  .card {
+    background:var(--card); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:16px; margin-bottom:14px;
+  }
+  .card h2 { font-size:15px; margin-bottom:10px; color:var(--ink); }
+
+  /* ===== 入出金ボタン ===== */
+  .action-row { display:flex; gap:10px; margin-bottom:14px; }
+  .big-btn {
+    flex:1; border:none; cursor:pointer; font-family:inherit;
+    border-radius:var(--radius); padding:14px 8px;
+    font-size:15px; font-weight:800; color:#fff; box-shadow:var(--shadow);
+    transition:transform .1s;
+  }
+  .big-btn:active { transform:scale(.96); }
+  .big-btn.in  { background:linear-gradient(135deg,#55efc4,#2ecc71); }
+  .big-btn.out { background:linear-gradient(135deg,#ff8a8a,#ff6b6b); }
+
+  /* ===== 通帳 ===== */
+  .book { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13px; min-width:390px; }
+  th {
+    text-align:right; color:#fff; background:var(--main);
+    padding:8px 6px; font-size:12px; white-space:nowrap;
+  }
+  th:first-child { border-radius:10px 0 0 10px; text-align:left; }
+  th:nth-child(2) { text-align:left; }
+  th:last-child { border-radius:0 10px 10px 0; }
+  td { padding:9px 6px; border-bottom:1px dashed var(--line); text-align:right; white-space:nowrap; }
+  td.date { color:var(--sub); font-size:11.5px; text-align:left; }
+  td.label { text-align:left; max-width:150px; overflow:hidden; text-overflow:ellipsis; }
+  td .satis { font-size:15px; }
+  .minus { color:var(--red); font-weight:700; }
+  .plus  { color:var(--green); font-weight:700; }
+  td.bal { font-weight:800; }
+  .del-btn {
+    border:none; background:none; cursor:pointer; font-size:13px;
+    opacity:.35; padding:2px 4px;
+  }
+  .del-btn:hover { opacity:1; }
+  .empty { text-align:center; color:var(--sub); padding:30px 0; font-size:14px; }
+
+  /* ===== ルーレットをまわすボタン ===== */
+  .rl-launch {
+    width:100%; border:none; cursor:pointer; font-family:inherit;
+    border-radius:var(--radius); padding:15px 8px; margin-bottom:14px;
+    font-size:15px; font-weight:800; color:#fff;
+    background:linear-gradient(135deg,#a29bfe,#6c5ce7);
+    box-shadow:var(--shadow);
+  }
+  .rl-launch:disabled {
+    background:#ece3d3; color:#a79a86; cursor:default; box-shadow:none;
+  }
+  .rl-launch.ready { animation:pulse 1.3s infinite; }
+  .rl-launch.ready:active { transform:scale(.96); }
+  @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.02);} }
+
+  /* ===== 投資 ===== */
+  .inv-card { border:2px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px; }
+  .inv-head { display:flex; align-items:center; gap:10px; }
+  .inv-emoji { font-size:32px; }
+  .inv-name { font-weight:800; font-size:16px; }
+  .inv-desc { font-size:12px; color:var(--sub); margin-top:2px; }
+  .inv-bal { margin-left:auto; text-align:right; }
+  .inv-bal .num { font-size:20px; font-weight:800; }
+  .inv-actions { display:flex; gap:8px; margin-top:10px; }
+  .inv-stats {
+    margin-top:10px; background:#faf5ec; border-radius:12px;
+    padding:10px 12px; font-size:12px;
+  }
+  .inv-growth-total { font-weight:700; margin-bottom:6px; font-size:12.5px; }
+  .hist-row {
+    display:flex; justify-content:space-between; gap:8px;
+    padding:3px 0; border-bottom:1px dashed var(--line); color:var(--sub);
+  }
+  .hist-row:last-child { border-bottom:none; }
+  .hist-row .plus { color:var(--green); font-weight:700; }
+  .hist-row .minus { color:var(--red); font-weight:700; }
+  .mini-btn {
+    flex:1; border:none; cursor:pointer; font-family:inherit;
+    border-radius:12px; padding:9px 4px; font-size:13px; font-weight:700;
+    background:#fff3e0; color:var(--main-dark); transition:.1s;
+  }
+  .mini-btn:active { transform:scale(.95); }
+  .mini-btn.outline { background:#f5f0e8; color:var(--sub); }
+  .note { font-size:12px; color:var(--sub); line-height:1.7; }
+
+  /* ===== ふりかえり ===== */
+  .satis-row { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .satis-row .face { font-size:26px; width:34px; }
+  .satis-row .bar-area { flex:1; }
+  .satis-row .bar-label { display:flex; justify-content:space-between; font-size:12px; margin-bottom:3px; }
+  .bar-bg { background:#f5f0e8; border-radius:99px; height:14px; overflow:hidden; }
+  .bar-fill { height:100%; border-radius:99px; transition:width .4s; }
+  .advice { background:#fff9ef; border-radius:14px; padding:12px; font-size:13px; line-height:1.8; margin-top:6px; }
+
+  /* ===== モーダル ===== */
+  .overlay {
+    display:none; position:fixed; inset:0; background:rgba(60,40,20,.45);
+    z-index:100; align-items:flex-end; justify-content:center;
+  }
+  .overlay.show { display:flex; }
+  .modal {
+    background:#fff; width:100%; max-width:640px;
+    border-radius:24px 24px 0 0; padding:22px 18px 30px;
+    max-height:92vh; overflow-y:auto; animation:up .25s;
+  }
+  @keyframes up { from{transform:translateY(40px); opacity:0;} to{transform:none; opacity:1;} }
+  .modal h3 { font-size:18px; margin-bottom:14px; text-align:center; }
+  .field { margin-bottom:14px; }
+  .field label { display:block; font-size:13px; font-weight:700; color:var(--sub); margin-bottom:5px; }
+  .field input[type=text], .field input[type=number], .field input[type=date] {
+    width:100%; border:2px solid var(--line); border-radius:14px;
+    padding:12px; font-size:16px; font-family:inherit; background:#fffdf9;
+  }
+  .field input:focus { outline:none; border-color:var(--main); }
+  .satis-pick { display:flex; gap:6px; }
+  .satis-pick button {
+    flex:1; border:2px solid var(--line); background:#fffdf9; border-radius:14px;
+    padding:8px 2px; cursor:pointer; font-family:inherit; transition:.1s;
+  }
+  .satis-pick button .f { font-size:24px; display:block; }
+  .satis-pick button .t { font-size:10px; font-weight:700; color:var(--sub); }
+  .satis-pick button.sel { border-color:var(--main); background:#fff3e0; transform:scale(1.05); }
+  .modal-btns { display:flex; gap:10px; margin-top:18px; }
+  .m-btn {
+    flex:1; border:none; cursor:pointer; font-family:inherit;
+    border-radius:16px; padding:14px; font-size:15px; font-weight:800;
+  }
+  .m-btn.ok { background:var(--main); color:#fff; }
+  .m-btn.ok:disabled { background:#e5d9c8; cursor:not-allowed; }
+  .m-btn.cancel { background:#f0e9de; color:var(--sub); }
+  .quick-amounts { display:flex; gap:6px; margin-top:6px; }
+  .quick-amounts button {
+    border:1px solid var(--line); background:#fff; border-radius:99px;
+    padding:5px 12px; font-size:12px; font-weight:700; cursor:pointer;
+    color:var(--main-dark); font-family:inherit;
+  }
+
+  /* ===== ルーレット ===== */
+  .roulette-modal { text-align:center; }
+  .month-banner {
+    background:linear-gradient(135deg,#a29bfe,#6c5ce7); color:#fff;
+    border-radius:16px; padding:12px; font-weight:800; font-size:16px; margin-bottom:16px;
+  }
+  .wheel-block { margin-bottom:22px; }
+  .wheel-title { font-weight:800; font-size:15px; margin-bottom:4px; }
+  .wheel-sub { font-size:12px; color:var(--sub); margin-bottom:10px; }
+  .wheel-area { position:relative; width:220px; height:220px; margin:0 auto; }
+  .pointer {
+    position:absolute; top:-6px; left:50%; transform:translateX(-50%);
+    width:0; height:0; z-index:5;
+    border-left:13px solid transparent; border-right:13px solid transparent;
+    border-top:22px solid var(--ink);
+  }
+  .wheel {
+    width:220px; height:220px; border-radius:50%;
+    border:8px solid #fff; box-shadow:0 4px 16px rgba(0,0,0,.15);
+    position:relative; transition:transform 3.2s cubic-bezier(.15,.9,.25,1);
+  }
+  .wheel .seg-label {
+    position:absolute; left:50%; top:50%; transform-origin:0 0;
+    font-size:13px; font-weight:800; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.3);
+  }
+  .spin-btn {
+    margin-top:14px; border:none; cursor:pointer; font-family:inherit;
+    background:linear-gradient(135deg,#ffb85c,#ff9f43); color:#fff;
+    font-size:16px; font-weight:800; border-radius:99px; padding:12px 36px;
+    box-shadow:var(--shadow);
+  }
+  .spin-btn:disabled { opacity:.4; cursor:not-allowed; }
+  .result-txt { margin-top:12px; font-size:17px; font-weight:800; min-height:26px; }
+  .result-txt.win { color:var(--green); }
+  .result-txt.lose { color:var(--red); }
+
+  .confetti { position:fixed; top:-20px; font-size:22px; z-index:200; animation:drop 2.4s linear forwards; pointer-events:none; }
+  @keyframes drop { to { transform:translateY(110vh) rotate(720deg); opacity:.6; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <h1 id="header-name" style="flex:1;">おかね通帳</h1>
+      <button class="user-btn" onclick="openUserModal()">👤 きりかえ</button>
+    </div>
+    <div class="total"><span id="total-num">0</span><small> 円</small></div>
+    <div class="chips" id="chips"></div>
+  </header>
+
+  <!-- ============ 通帳ページ ============ -->
+  <div class="page active" id="page-book">
+    <div class="action-row">
+      <button class="big-btn in" onclick="openIncome()">＋ もらった</button>
+      <button class="big-btn out" onclick="openExpense()">− つかった</button>
+    </div>
+    <button class="rl-launch" onclick="startRoulette()"></button>
+    <div class="card">
+      <h2>📖 つうちょう</h2>
+      <div class="book">
+        <table>
+          <thead>
+            <tr><th>日づけ</th><th>ないよう</th><th>出たお金</th><th>入ったお金</th><th>のこり</th><th></th></tr>
+          </thead>
+          <tbody id="book-body"></tbody>
+        </table>
+        <div class="empty" id="book-empty">まだ記録がないよ。<br>「＋ もらった」からはじめよう！</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 投資ページ ============ -->
+  <div class="page" id="page-invest">
+    <button class="rl-launch" onclick="startRoulette()"></button>
+    <div class="card">
+      <h2>💰 とうし（毎月1回 ルーレット！）</h2>
+      <div id="inv-list"></div>
+      <div class="note">
+        ・おさいふのお金を、すきなだけ投資に入れられるよ。<br>
+        ・月がかわったら「🎡ルーレットをまわす！」ボタンをおそう。
+        投資に入れたお金が ふえたりへったりするよ（1か月に1回だけ）。<br>
+        ・🌷ママ投資は<b>ぜったいへらない</b>けど、ふえかたはちょっぴり。<br>
+        ・🎲パパ投資は<b>へるかもしれない</b>けど、大きくふえるかも！<br>
+        ・🎰ギャンブル投資は<b>はんぶんになるかも、2ばいになるかも</b>。<br>
+        ・🍯あまい話投資は…そんなにうまい話、ほんとうにあるのかな？
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ ふりかえりページ ============ -->
+  <div class="page" id="page-review">
+    <div class="card">
+      <h2>🔍 おかいもの ふりかえり</h2>
+      <div id="satis-chart"></div>
+      <div class="advice" id="advice"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ============ タブバー ============ -->
+<nav class="tabs">
+  <button class="tab-btn active" data-page="book" onclick="switchTab('book')"><span class="ico">📖</span>つうちょう</button>
+  <button class="tab-btn" data-page="invest" onclick="switchTab('invest')"><span class="ico">💰</span>とうし</button>
+  <button class="tab-btn" data-page="review" onclick="switchTab('review')"><span class="ico">🔍</span>ふりかえり</button>
+</nav>
+
+<!-- ============ ユーザー切りかえモーダル ============ -->
+<div class="overlay" id="ov-users">
+  <div class="modal">
+    <h3>👤 だれが つかう？</h3>
+    <div class="user-list" id="user-list"></div>
+    <div class="modal-btns">
+      <button class="m-btn cancel" onclick="closeOverlay('ov-users')">とじる</button>
+      <button class="m-btn ok" onclick="openSetup(true)">＋ ついか</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ ユーザー登録モーダル ============ -->
+<div class="overlay" id="ov-setup">
+  <div class="modal">
+    <h3 id="setup-title">🎉 ようこそ！</h3>
+    <div class="field">
+      <label>おなまえ</label>
+      <input type="text" id="setup-name" placeholder="れい：ゆうと" maxlength="10">
+    </div>
+    <div class="field">
+      <label>いま持っているお金（円）</label>
+      <input type="number" id="setup-start" placeholder="0" min="0" inputmode="numeric">
+    </div>
+    <div class="modal-btns">
+      <button class="m-btn cancel" id="setup-cancel" onclick="closeOverlay('ov-setup')" style="display:none;">やめる</button>
+      <button class="m-btn ok" onclick="finishSetup()">はじめる！</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 収入モーダル ============ -->
+<div class="overlay" id="ov-income">
+  <div class="modal">
+    <h3>💚 もらったお金</h3>
+    <div class="field">
+      <label>日づけ</label>
+      <input type="date" id="in-date">
+    </div>
+    <div class="field">
+      <label>なにでもらった？</label>
+      <input type="text" id="in-label" placeholder="れい：おこづかい、おてつだい" maxlength="20">
+    </div>
+    <div class="field">
+      <label>いくら？（円）</label>
+      <input type="number" id="in-amount" placeholder="500" min="1" inputmode="numeric">
+      <div class="quick-amounts">
+        <button onclick="setAmount('in-amount',100)">100円</button>
+        <button onclick="setAmount('in-amount',500)">500円</button>
+        <button onclick="setAmount('in-amount',1000)">1000円</button>
+      </div>
+    </div>
+    <div class="modal-btns">
+      <button class="m-btn cancel" onclick="closeOverlay('ov-income')">やめる</button>
+      <button class="m-btn ok" onclick="saveIncome()">きろくする</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 支出モーダル ============ -->
+<div class="overlay" id="ov-expense">
+  <div class="modal">
+    <h3>❤️ つかったお金</h3>
+    <div class="field">
+      <label>日づけ</label>
+      <input type="date" id="ex-date">
+    </div>
+    <div class="field">
+      <label>なにに つかった？</label>
+      <input type="text" id="ex-label" placeholder="れい：おかし、ガチャガチャ" maxlength="20">
+    </div>
+    <div class="field">
+      <label>いくら？（円）</label>
+      <input type="number" id="ex-amount" placeholder="150" min="1" inputmode="numeric">
+      <div class="quick-amounts">
+        <button onclick="setAmount('ex-amount',100)">100円</button>
+        <button onclick="setAmount('ex-amount',300)">300円</button>
+        <button onclick="setAmount('ex-amount',500)">500円</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>買ってみて どうだった？（まんぞく度）</label>
+      <div class="satis-pick" id="satis-pick"></div>
+    </div>
+    <div class="modal-btns">
+      <button class="m-btn cancel" onclick="closeOverlay('ov-expense')">やめる</button>
+      <button class="m-btn ok" onclick="saveExpense()">きろくする</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 投資 入出金モーダル ============ -->
+<div class="overlay" id="ov-transfer">
+  <div class="modal">
+    <h3 id="tr-title"></h3>
+    <div class="field">
+      <label id="tr-max-label"></label>
+      <input type="number" id="tr-amount" placeholder="0" min="1" inputmode="numeric">
+      <div class="quick-amounts">
+        <button onclick="trQuick(0.5)">半分</button>
+        <button onclick="trQuick(1)">ぜんぶ</button>
+      </div>
+    </div>
+    <div class="modal-btns">
+      <button class="m-btn cancel" onclick="closeOverlay('ov-transfer')">やめる</button>
+      <button class="m-btn ok" onclick="saveTransfer()">うつす</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 月イチ ルーレットモーダル ============ -->
+<div class="overlay" id="ov-roulette">
+  <div class="modal roulette-modal">
+    <h3>🎡 とうしルーレット！</h3>
+    <div class="month-banner" id="rl-month"></div>
+    <div id="rl-wheels"></div>
+    <div class="modal-btns">
+      <button class="m-btn ok" id="rl-done" onclick="applyRoulette()" disabled>けっかを うけとる！</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   こども おかね通帳
+   - データは localStorage に保存（同じブラウザで開けば前回のつづき）
+   - 取引はぜんぶ tx 配列に記録し、残高は毎回リプレイして計算する
+   ================================================================ */
+const STORAGE_KEY = 'kodomo-okane-v2';
+const OLD_KEY = 'kodomo-okane-v1';
+
+/* 投資メニューの設定（％を変えたいときはここをいじる） */
+const INVESTMENTS = {
+  mama: {
+    name: 'ママ投資', emoji: '🌷',
+    desc: 'あんしんコース。毎月かならず +0.05%',
+    type: 'fixed', rate: 0.05,
+    colors: ['#f8a5c2','#f78fb3','#f8a5c2','#f78fb3','#f8a5c2','#f78fb3'],
+    segments: [0.05, 0.05, 0.05, 0.05, 0.05, 0.05],
+  },
+  papa: {
+    name: 'パパ投資', emoji: '🎲',
+    desc: 'ドキドキコース。−2%〜+3% のルーレット！',
+    type: 'roulette',
+    colors: ['#e74c3c','#ff6b6b','#c8b8a6','#54a0ff','#2ecc71','#feca57'],
+    segments: [-2, -1, 0, 1, 2, 3],
+  },
+  gamble: {
+    name: 'ギャンブル投資', emoji: '🎰',
+    desc: 'ちょうキケン！−50%〜+100% の大しょうぶ！',
+    type: 'roulette',
+    colors: ['#d63031','#ff7675','#fab1a0','#55efc4','#00b894','#6c5ce7'],
+    segments: [-50, -30, -10, 10, 50, 100],
+  },
+  scam: {
+    name: 'あまい話投資', emoji: '🍯',
+    desc: '毎月ぜったい +20%〜+80% ふえる…らしいよ！（ほんとかな？）',
+    type: 'scam',   // ルーレットは＋に見えるけど、じつはその分へる（詐欺）
+    colors: ['#feca57','#ff9f43','#fdcb6e','#f6b93b','#ffd32a','#fa983a'],
+    segments: [20, 30, 40, 50, 60, 80],
+  },
+};
+
+const SATIS = [
+  { v: 5, e: '😍', t: 'さいこう' },
+  { v: 4, e: '😊', t: 'まんぞく' },
+  { v: 3, e: '😐', t: 'ふつう' },
+  { v: 2, e: '😕', t: 'うーん' },
+  { v: 1, e: '😢', t: 'こうかい' },
+];
+
+/* db = { users: [{id, name, tx, lastMonth, setupDone}], activeId }
+   state = いま使っているユーザーのデータ（db.users の中の1つを指す） */
+let db = { users: [], activeId: null };
+let state = null;
+
+function newUser(name) {
+  return {
+    id: Date.now() + '-' + Math.floor(Math.random() * 10000),
+    name, tx: [],
+    // 前月にしておくと、はじめた月からルーレットを1回まわせる
+    lastMonth: prevMonthKey(monthKey(new Date())),
+    setupDone: true,
+  };
+}
+
+/* ---------------- 保存・読み込み ---------------- */
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      db = JSON.parse(raw);
+    } else {
+      // 旧バージョン（1人用）のデータがあれば引きつぐ
+      const old = localStorage.getItem(OLD_KEY);
+      if (old) {
+        const s = JSON.parse(old);
+        if (s.setupDone) {
+          const u = newUser(s.name || '');
+          u.tx = s.tx || [];
+          u.lastMonth = s.lastMonth || monthKey(new Date());
+          db = { users: [u], activeId: u.id };
+        }
+      }
+    }
+  } catch (e) { console.error(e); }
+  // v3移行: 「今月ぶんをまだ回していない」既存ユーザーが今月から回せるようにする
+  if (!db.v || db.v < 3) {
+    const prev = prevMonthKey(monthKey(new Date()));
+    for (const u of db.users || []) {
+      if (u.lastMonth > prev) u.lastMonth = prev;
+    }
+    db.v = 3;
+  }
+  state = db.users.find(u => u.id === db.activeId) || db.users[0] || null;
+  if (state) db.activeId = state.id;
+}
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+}
+
+/* ---------------- ユーティリティ ---------------- */
+function monthKey(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+function nextMonthKey(key) {
+  let [y, m] = key.split('-').map(Number);
+  m++; if (m > 12) { m = 1; y++; }
+  return y + '-' + String(m).padStart(2, '0');
+}
+function prevMonthKey(key) {
+  let [y, m] = key.split('-').map(Number);
+  m--; if (m < 1) { m = 12; y--; }
+  return y + '-' + String(m).padStart(2, '0');
+}
+function fmt(n) { return n.toLocaleString('ja-JP'); }
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function fmtDate(s) {
+  // "2026-07-07" → "26.7.7"（スマホでも見やすい短い表記）
+  const [y, m, d] = String(s).split('-').map(Number);
+  if (!y || !m || !d) return s;
+  return String(y).slice(2) + '.' + m + '.' + d;
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ---------------- 残高のリプレイ計算 ----------------
+   tx の種類:
+   income   {amount, label, date}                … おさいふ +
+   expense  {amount, label, date, satis}         … おさいふ −
+   transfer {amount, from, to, date}             … おさいふ⇔投資
+   growth   {amount(±), bucket, pct, date, label}… 投資の増減
+---------------------------------------------------- */
+function invSum(inv) { return Object.values(inv).reduce((a, b) => a + b, 0); }
+function emptyInv() {
+  const inv = {};
+  for (const k of Object.keys(INVESTMENTS)) inv[k] = 0;
+  return inv;
+}
+function replay(txs) {
+  let wallet = 0;
+  const inv = emptyInv();
+  const rows = [];
+  for (const t of txs) {
+    if (t.type === 'income') wallet += t.amount;
+    else if (t.type === 'expense') wallet -= t.amount;
+    else if (t.type === 'transfer') {
+      if (t.from === 'wallet') { wallet -= t.amount; inv[t.to] += t.amount; }
+      else { inv[t.from] -= t.amount; wallet += t.amount; }
+    }
+    else if (t.type === 'growth') inv[t.bucket] += t.amount;
+    rows.push({ tx: t, total: wallet + invSum(inv) });
+  }
+  return { wallet, inv, rows };
+}
+function current() { return replay(state ? state.tx : []); }
+
+/* ---------------- 画面切り替え ---------------- */
+function switchTab(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelector(`.tab-btn[data-page="${name}"]`).classList.add('active');
+}
+function closeOverlay(id) { document.getElementById(id).classList.remove('show'); }
+function openOverlay(id) { document.getElementById(id).classList.add('show'); }
+function setAmount(id, v) { document.getElementById(id).value = v; }
+
+/* ---------------- 描画 ---------------- */
+function render() {
+  const { wallet, inv, rows } = current();
+  const total = wallet + invSum(inv);
+
+  document.getElementById('header-name').textContent =
+    state && state.name ? state.name + 'の おかね通帳' : 'おかね通帳';
+  document.getElementById('total-num').textContent = fmt(total);
+  // おさいふ＋（お金が入っている）投資のチップを表示
+  let chips = `<div class="chip">👛 おさいふ ${fmt(wallet)}円</div>`;
+  for (const [k, b] of Object.entries(INVESTMENTS)) {
+    if (inv[k] > 0) chips += `<div class="chip">${b.emoji} ${b.name} ${fmt(inv[k])}円</div>`;
+  }
+  document.getElementById('chips').innerHTML = chips;
+
+  renderBook(rows);
+  renderInvest(wallet, inv);
+  renderReview();
+  updateRouletteButton();
+}
+
+function renderBook(rows) {
+  const body = document.getElementById('book-body');
+  document.getElementById('book-empty').style.display = rows.length ? 'none' : 'block';
+  body.innerHTML = rows.slice().reverse().map(({ tx: t, total }, i) => {
+    const idx = rows.length - 1 - i;
+    let label = '', out = '', inn = '', satis = '', canDel = false;
+    if (t.type === 'income') {
+      label = esc(t.label); inn = `<span class="plus">+${fmt(t.amount)}</span>`; canDel = true;
+    } else if (t.type === 'expense') {
+      const s = SATIS.find(x => x.v === t.satis);
+      label = esc(t.label); out = `<span class="minus">−${fmt(t.amount)}</span>`;
+      satis = s ? `<span class="satis" title="${s.t}">${s.e}</span>` : '';
+      canDel = true;
+    } else if (t.type === 'transfer') {
+      label = t.from === 'wallet'
+        ? `👛→${INVESTMENTS[t.to].emoji} ${INVESTMENTS[t.to].name}へ ${fmt(t.amount)}円`
+        : `${INVESTMENTS[t.from].emoji}→👛 おさいふへ ${fmt(t.amount)}円`;
+    } else if (t.type === 'growth') {
+      const b = INVESTMENTS[t.bucket];
+      label = t.scam
+        ? `${b.emoji} ${b.name} サギだった！ ${t.pct}%`
+        : `${b.emoji} ${b.name} ${t.pct >= 0 ? '+' : ''}${t.pct}%`;
+      if (t.amount >= 0) inn = `<span class="plus">+${fmt(t.amount)}</span>`;
+      else out = `<span class="minus">−${fmt(-t.amount)}</span>`;
+    }
+    const del = canDel ? `<button class="del-btn" onclick="deleteTx(${idx})">🗑</button>` : '';
+    return `<tr>
+      <td class="date">${fmtDate(t.date)}</td>
+      <td class="label">${label} ${satis}</td>
+      <td>${out}</td><td>${inn}</td>
+      <td class="bal">${fmt(total)}</td>
+      <td>${del}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderInvest(wallet, inv) {
+  const list = document.getElementById('inv-list');
+  const growthTx = state ? state.tx.filter(t => t.type === 'growth') : [];
+  const nowYear = new Date().getFullYear();
+
+  list.innerHTML = Object.entries(INVESTMENTS).map(([key, b]) => {
+    const items = growthTx.filter(t => t.bucket === key);
+    const totalGrowth = items.reduce((a, t) => a + t.amount, 0);
+    let stats = '';
+    if (items.length) {
+      const sign = totalGrowth >= 0 ? 'plus' : 'minus';
+      const history = items.slice().reverse().slice(0, 6).map(t => {
+        const [y, m] = t.date.split('-').map(Number);
+        const label = (y !== nowYear ? `${y}年` : '') + `${m}月`;
+        const amt = t.amount >= 0 ? `+${fmt(t.amount)}円` : `−${fmt(-t.amount)}円`;
+        const pct = t.scam ? `サギ！ ${t.pct}%` : `${t.pct >= 0 ? '+' : ''}${t.pct}%`;
+        return `<div class="hist-row"><span>${label}</span><span>${pct}</span><span class="${t.amount >= 0 ? 'plus' : 'minus'}">${amt}</span></div>`;
+      }).join('');
+      stats = `<div class="inv-stats">
+        <div class="inv-growth-total">ルーレットの そんえき ごうけい：
+          <b class="${sign}">${totalGrowth >= 0 ? '+' : '−'}${fmt(Math.abs(totalGrowth))}円</b>（${items.length}回）</div>
+        ${history}
+      </div>`;
+    }
+    return `
+    <div class="inv-card">
+      <div class="inv-head">
+        <div class="inv-emoji">${b.emoji}</div>
+        <div>
+          <div class="inv-name">${b.name}</div>
+          <div class="inv-desc">${b.desc}</div>
+        </div>
+        <div class="inv-bal"><div class="num">${fmt(inv[key])}<small>円</small></div></div>
+      </div>
+      ${stats}
+      <div class="inv-actions">
+        <button class="mini-btn" onclick="openTransfer('wallet','${key}')">👛 → 入れる</button>
+        <button class="mini-btn outline" onclick="openTransfer('${key}','wallet')">もどす → 👛</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderReview() {
+  const expenses = state ? state.tx.filter(t => t.type === 'expense') : [];
+  const chart = document.getElementById('satis-chart');
+  const advice = document.getElementById('advice');
+  if (!expenses.length) {
+    chart.innerHTML = '<div class="empty">まだ おかいものの記録がないよ</div>';
+    advice.style.display = 'none';
+    return;
+  }
+  advice.style.display = 'block';
+  const totalSpent = expenses.reduce((s, t) => s + t.amount, 0);
+  const barColors = { 5:'#2ecc71', 4:'#55efc4', 3:'#feca57', 2:'#ff9f43', 1:'#ff6b6b' };
+  chart.innerHTML = SATIS.map(s => {
+    const items = expenses.filter(t => t.satis === s.v);
+    const sum = items.reduce((a, t) => a + t.amount, 0);
+    const pct = totalSpent ? Math.round(sum / totalSpent * 100) : 0;
+    return `<div class="satis-row">
+      <div class="face">${s.e}</div>
+      <div class="bar-area">
+        <div class="bar-label"><b>${s.t}</b><span>${fmt(sum)}円（${items.length}回）</span></div>
+        <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${barColors[s.v]}"></div></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const happy = expenses.filter(t => t.satis >= 4).reduce((a, t) => a + t.amount, 0);
+  const sad = expenses.filter(t => t.satis <= 2).reduce((a, t) => a + t.amount, 0);
+  let msg = `いままでに つかったお金は <b>${fmt(totalSpent)}円</b>。<br>`;
+  msg += `😊うれしいおかいもの：<b>${fmt(happy)}円</b> ／ 😢ざんねんなおかいもの：<b>${fmt(sad)}円</b><br>`;
+  if (sad === 0) msg += 'ぜんぶ よいおかいもの！すごい！✨';
+  else if (sad > happy) msg += '「こうかい」が多いかも…。買うまえに「ほんとに ほしい？」って考えてみよう！';
+  else msg += 'つぎに買うときも「まんぞくできるかな？」って考えてみよう！';
+  advice.innerHTML = msg;
+}
+
+/* ---------------- 収入・支出 ---------------- */
+function openIncome() {
+  document.getElementById('in-date').value = todayStr();
+  document.getElementById('in-label').value = '';
+  document.getElementById('in-amount').value = '';
+  openOverlay('ov-income');
+}
+function saveIncome() {
+  const amount = parseInt(document.getElementById('in-amount').value, 10);
+  const label = document.getElementById('in-label').value.trim() || 'おこづかい';
+  const date = document.getElementById('in-date').value || todayStr();
+  if (!amount || amount <= 0) { alert('きんがくを入れてね！'); return; }
+  state.tx.push({ type: 'income', amount, label, date });
+  save(); render(); closeOverlay('ov-income');
+}
+
+let pickedSatis = null;
+function openExpense() {
+  document.getElementById('ex-date').value = todayStr();
+  document.getElementById('ex-label').value = '';
+  document.getElementById('ex-amount').value = '';
+  pickedSatis = null;
+  const pick = document.getElementById('satis-pick');
+  pick.innerHTML = SATIS.map(s =>
+    `<button type="button" data-v="${s.v}" onclick="pickSatis(${s.v})"><span class="f">${s.e}</span><span class="t">${s.t}</span></button>`
+  ).join('');
+  openOverlay('ov-expense');
+}
+function pickSatis(v) {
+  pickedSatis = v;
+  document.querySelectorAll('#satis-pick button').forEach(b =>
+    b.classList.toggle('sel', Number(b.dataset.v) === v));
+}
+function saveExpense() {
+  const amount = parseInt(document.getElementById('ex-amount').value, 10);
+  const label = document.getElementById('ex-label').value.trim() || 'おかいもの';
+  const date = document.getElementById('ex-date').value || todayStr();
+  if (!amount || amount <= 0) { alert('きんがくを入れてね！'); return; }
+  if (pickedSatis === null) { alert('まんぞく度をえらんでね！'); return; }
+  const { wallet } = current();
+  if (amount > wallet) { alert(`おさいふには ${fmt(wallet)}円しかないよ！`); return; }
+  state.tx.push({ type: 'expense', amount, label, date, satis: pickedSatis });
+  save(); render(); closeOverlay('ov-expense');
+}
+
+function deleteTx(idx) {
+  const t = state.tx[idx];
+  if (!t || (t.type !== 'income' && t.type !== 'expense')) return;
+  if (!confirm(`「${t.label}」の記録をけしてもいい？`)) return;
+  const trial = state.tx.slice();
+  trial.splice(idx, 1);
+  // けしたあとに残高がマイナスにならないかチェック
+  let wallet = 0; const inv = emptyInv(); let ok = true;
+  for (const x of trial) {
+    if (x.type === 'income') wallet += x.amount;
+    else if (x.type === 'expense') wallet -= x.amount;
+    else if (x.type === 'transfer') {
+      if (x.from === 'wallet') { wallet -= x.amount; inv[x.to] += x.amount; }
+      else { inv[x.from] -= x.amount; wallet += x.amount; }
+    }
+    else if (x.type === 'growth') inv[x.bucket] += x.amount;
+    if (wallet < 0 || Object.values(inv).some(v => v < 0)) { ok = false; break; }
+  }
+  if (!ok) { alert('この記録をけすと、あとの計算が合わなくなるのでけせないよ。'); return; }
+  state.tx = trial;
+  save(); render();
+}
+
+/* ---------------- 投資への入出金 ---------------- */
+let trFrom = null, trTo = null, trMax = 0;
+function openTransfer(from, to) {
+  const { wallet, inv } = current();
+  trFrom = from; trTo = to;
+  trMax = from === 'wallet' ? wallet : inv[from];
+  if (trMax <= 0) {
+    alert(from === 'wallet' ? 'おさいふにお金がないよ！' : 'まだ投資にお金が入っていないよ！');
+    return;
+  }
+  const name = from === 'wallet'
+    ? `👛 おさいふ → ${INVESTMENTS[to].emoji} ${INVESTMENTS[to].name}`
+    : `${INVESTMENTS[from].emoji} ${INVESTMENTS[from].name} → 👛 おさいふ`;
+  document.getElementById('tr-title').textContent = name;
+  document.getElementById('tr-max-label').textContent = `いくら うつす？（さいだい ${fmt(trMax)}円）`;
+  document.getElementById('tr-amount').value = '';
+  openOverlay('ov-transfer');
+}
+function trQuick(ratio) {
+  document.getElementById('tr-amount').value = Math.floor(trMax * ratio);
+}
+function saveTransfer() {
+  const amount = parseInt(document.getElementById('tr-amount').value, 10);
+  if (!amount || amount <= 0) { alert('きんがくを入れてね！'); return; }
+  if (amount > trMax) { alert(`さいだい ${fmt(trMax)}円までだよ！`); return; }
+  state.tx.push({ type: 'transfer', amount, from: trFrom, to: trTo, date: todayStr() });
+  save(); render(); closeOverlay('ov-transfer');
+}
+
+/* ---------------- 月イチ ルーレット ----------------
+   月がかわると「ルーレットをまわす」ボタンが光る。
+   自分でボタンをおして回す（1か月に1回だけ）。
+   何か月かあいていたら、その月数ぶん順番に回る。
+---------------------------------------------------- */
+let rlQueue = [];       // 処理待ちの月キー
+let rlResults = {};     // {bucket: {pct, amount}}
+let rlPending = 0;      // まだ回していないホイールの数
+
+function pendingMonths() {
+  if (!state) return [];
+  const now = monthKey(new Date());
+  const q = [];
+  let m = state.lastMonth;
+  while (m < now) { m = nextMonthKey(m); q.push(m); }
+  return q;
+}
+
+function updateRouletteButton() {
+  const btns = document.querySelectorAll('.rl-launch');
+  if (!state) { btns.forEach(b => b.style.display = 'none'); return; }
+  const pend = pendingMonths();
+  let text, enabled;
+  if (pend.length) {
+    const mo = Number(pend[0].split('-')[1]);
+    text = `🎡 ${mo}月の ルーレットをまわす！` + (pend.length > 1 ? `（あと${pend.length}か月ぶん）` : '');
+    enabled = true;
+  } else {
+    const next = nextMonthKey(monthKey(new Date()));
+    text = `🎡 つぎのルーレットは ${Number(next.split('-')[1])}月1日から`;
+    enabled = false;
+  }
+  btns.forEach(b => {
+    b.style.display = '';
+    b.textContent = text;
+    b.disabled = !enabled;
+    b.classList.toggle('ready', enabled);
+  });
+}
+
+function startRoulette() {
+  const pend = pendingMonths();
+  if (!pend.length) return;
+  const { inv } = current();
+  if (invSum(inv) <= 0) {
+    alert('とうしに お金が入っていないよ！\n「とうし」タブで お金を入れてから まわしてね！');
+    switchTab('invest');
+    return;
+  }
+  rlQueue = pend;
+  processNextMonth();
+}
+function processNextMonth() {
+  if (!rlQueue.length) { render(); return; }
+  const m = rlQueue[0];
+  const { inv } = current();
+  const active = Object.keys(INVESTMENTS).filter(k => inv[k] > 0);
+  if (!active.length) {
+    // 投資ゼロならルーレットなしで月を進める
+    state.lastMonth = m; rlQueue.shift(); save();
+    processNextMonth();
+    return;
+  }
+  showRouletteModal(m, active, inv);
+}
+
+function showRouletteModal(mKey, active, inv) {
+  rlResults = {}; rlPending = active.length;
+  const [y, mo] = mKey.split('-').map(Number);
+  document.getElementById('rl-month').textContent = `${y}年${mo}月が やってきた！`;
+  document.getElementById('rl-done').disabled = true;
+
+  const wrap = document.getElementById('rl-wheels');
+  wrap.innerHTML = active.map(key => {
+    const b = INVESTMENTS[key];
+    const n = b.segments.length;
+    const segAngle = 360 / n;
+    const grad = b.segments.map((_, i) =>
+      `${b.colors[i]} ${i * segAngle}deg ${(i + 1) * segAngle}deg`).join(',');
+    const labels = b.segments.map((pct, i) => {
+      const ang = i * segAngle + segAngle / 2;
+      return `<div class="seg-label" style="transform:rotate(${ang - 90}deg) translate(68px,-8px)">${pct >= 0 ? '+' : ''}${pct}%</div>`;
+    }).join('');
+    return `<div class="wheel-block">
+      <div class="wheel-title">${b.emoji} ${b.name}（${fmt(inv[key])}円）</div>
+      <div class="wheel-sub">${b.desc}</div>
+      <div class="wheel-area">
+        <div class="pointer"></div>
+        <div class="wheel" id="wheel-${key}" style="background:conic-gradient(${grad})">${labels}</div>
+      </div>
+      <button class="spin-btn" id="spin-${key}" onclick="spinWheel('${key}',${inv[key]},'${mKey}')">まわす！</button>
+      <div class="result-txt" id="res-${key}"></div>
+    </div>`;
+  }).join('');
+  openOverlay('ov-roulette');
+}
+
+function spinWheel(key, balance, mKey) {
+  const b = INVESTMENTS[key];
+  const btn = document.getElementById('spin-' + key);
+  btn.disabled = true;
+  const n = b.segments.length;
+  const segAngle = 360 / n;
+  const i = Math.floor(Math.random() * n);
+  const pct = b.segments[i];
+  // えらんだセグメントの中央が針（上）に来る回転角
+  const finalDeg = 360 * 5 - (i * segAngle + segAngle / 2);
+  const wheel = document.getElementById('wheel-' + key);
+  wheel.style.transform = `rotate(${finalDeg}deg)`;
+
+  setTimeout(() => {
+    const res = document.getElementById('res-' + key);
+    if (b.type === 'scam') {
+      // 見た目は＋◯%だけど、じつはその分へる（詐欺）
+      const realPct = -pct;
+      const amount = Math.round(balance * realPct / 100);
+      rlResults[key] = { pct: realPct, amount, scam: true };
+      res.className = 'result-txt win';
+      res.textContent = `🎉 +${pct}%！？ ${fmt(-amount)}円 ふえた…`;
+      setTimeout(() => {
+        res.className = 'result-txt lose';
+        res.textContent = `😱 …とみせかけて、じつは −${pct}%！${fmt(-amount)}円 とられた！サギだ！`;
+        rlPending--;
+        if (rlPending === 0) document.getElementById('rl-done').disabled = false;
+      }, 1800);
+      return;
+    }
+    const amount = Math.round(balance * pct / 100);
+    rlResults[key] = { pct, amount };
+    if (pct > 0) {
+      res.className = 'result-txt win';
+      res.textContent = `🎉 +${pct}%！ ${fmt(amount)}円 ふえた！`;
+      dropConfetti();
+    } else if (pct === 0) {
+      res.className = 'result-txt';
+      res.textContent = `😐 ±0%。かわらなかった。`;
+    } else {
+      res.className = 'result-txt lose';
+      res.textContent = `😢 ${pct}%… ${fmt(-amount)}円 へっちゃった。`;
+    }
+    rlPending--;
+    if (rlPending === 0) document.getElementById('rl-done').disabled = false;
+  }, 3400);
+}
+
+function applyRoulette() {
+  const mKey = rlQueue.shift();
+  const [y, mo] = mKey.split('-').map(Number);
+  const date = `${y}-${String(mo).padStart(2, '0')}-01`;
+  for (const [key, r] of Object.entries(rlResults)) {
+    const tx = { type: 'growth', bucket: key, amount: r.amount, pct: r.pct, date };
+    if (r.scam) tx.scam = true;
+    state.tx.push(tx);
+  }
+  state.lastMonth = mKey;
+  save();
+  closeOverlay('ov-roulette');
+  processNextMonth();
+  render();
+}
+
+function dropConfetti() {
+  const emojis = ['🎉','✨','⭐','🎊','💰'];
+  for (let i = 0; i < 14; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti';
+    el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+    el.style.left = Math.random() * 100 + 'vw';
+    el.style.animationDelay = Math.random() * 0.6 + 's';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3200);
+  }
+}
+
+/* ---------------- ユーザー切りかえ ---------------- */
+function openUserModal() {
+  const list = document.getElementById('user-list');
+  list.innerHTML = db.users.map(u => {
+    const { wallet, inv } = replay(u.tx);
+    const total = wallet + invSum(inv);
+    const now = u.id === db.activeId;
+    return `<div class="user-item ${now ? 'now' : ''}" onclick="switchUser('${u.id}')">
+      <span style="font-size:24px;">${now ? '⭐' : '👤'}</span>
+      <span class="u-name">${esc(u.name || 'なまえなし')}</span>
+      <span class="u-total">${fmt(total)}円</span>
+      <button class="u-del" onclick="event.stopPropagation(); deleteUser('${u.id}')">🗑</button>
+    </div>`;
+  }).join('');
+  openOverlay('ov-users');
+}
+function switchUser(id) {
+  const u = db.users.find(x => x.id === id);
+  if (!u) return;
+  db.activeId = id; state = u;
+  save(); render();
+  closeOverlay('ov-users');
+}
+function deleteUser(id) {
+  const u = db.users.find(x => x.id === id);
+  if (!u) return;
+  if (!confirm(`「${u.name || 'なまえなし'}」のデータをぜんぶ けしてもいい？もどせないよ！`)) return;
+  db.users = db.users.filter(x => x.id !== id);
+  if (db.activeId === id) {
+    state = db.users[0] || null;
+    db.activeId = state ? state.id : null;
+  }
+  save(); render();
+  if (!state) { closeOverlay('ov-users'); openSetup(false); }
+  else openUserModal();
+}
+
+/* ---------------- ユーザー登録 ---------------- */
+function openSetup(cancelable) {
+  document.getElementById('setup-title').textContent =
+    cancelable ? '🌟 あたらしい なかま' : '🎉 ようこそ！';
+  document.getElementById('setup-cancel').style.display = cancelable ? '' : 'none';
+  document.getElementById('setup-name').value = '';
+  document.getElementById('setup-start').value = '';
+  closeOverlay('ov-users');
+  openOverlay('ov-setup');
+}
+function finishSetup() {
+  const name = document.getElementById('setup-name').value.trim();
+  const start = parseInt(document.getElementById('setup-start').value, 10) || 0;
+  if (!name) { alert('おなまえを入れてね！'); return; }
+  const u = newUser(name);
+  if (start > 0) {
+    u.tx.push({ type: 'income', amount: start, label: 'さいしょのお金', date: todayStr() });
+  }
+  db.users.push(u);
+  db.activeId = u.id; state = u;
+  save(); render(); closeOverlay('ov-setup');
+}
+
+/* ---------------- 起動 ---------------- */
+load();
+render();
+if (!state) openSetup(false);
+</script>
+</body>
+</html>
